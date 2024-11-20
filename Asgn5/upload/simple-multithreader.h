@@ -73,7 +73,7 @@ void parallel_for(int low, int high, std::function<void(int)> &&lambda, int numT
 
     for(int i=0;i<numThreads;i++){
         int actual_high=low+(i+1)*chunk;
-        if(i==(numThreads-1)) actual_high=high;//last thread will get all elements till the end (when num_elements_left<chunk)
+        if(i==(numThreads-1)) actual_high=high;//last thread will get all elements till the end 
         thread_args[i]={low+i*chunk,actual_high,lambda};
         if(pthread_create(&thread_ids[i],nullptr,func1,(void*)&thread_args[i])<0){
             perror("pthread_create failed!");

@@ -20,7 +20,7 @@ void start_shell(){
 
 void pipe_exec(char* args[],int n,bool bg,struct history* entry){//n commands, n-1 pipes
     int pipes[2*(n-1)];
-    pid_t pid_hist;
+    pid_t pid_hist=0;//pid of the last command in the pipeline, recorded by the parent
     
 
     for(int i=0; i<n-1; i++){
@@ -47,6 +47,9 @@ void pipe_exec(char* args[],int n,bool bg,struct history* entry){//n commands, n
         if(pid<0){
             perror("fork failed");
             return;
+        }
+        if(pid>0){
+            pid_hist=pid;
         }
         else if(pid==0){
             pid_hist=getpid();
@@ -95,14 +98,11 @@ void pipe_exec(char* args[],int n,bool bg,struct history* entry){//n commands, n
 }
 void execute_command(char* args[], bool bg,struct history* entry){
     pid_t pid1 =fork();
-    pid_t pid_hist;
     if(pid1<0){
         perror("fork failed");
         return;
     }
     else if(pid1==0){
-        pid_hist=getpid();
-        printf("%d",getpid());
         if(execvp(args[0], args)==-1){
             perror("exec failed");
             exit(1);
@@ -111,11 +111,11 @@ void execute_command(char* args[], bool bg,struct history* entry){
     }
 
     if(!bg){
-        wait(NULL);
+        waitpid(pid1, NULL, 0);
     }
-    entry->pid=pid_hist;
+    entry->pid=pid1;//the child's pid, known only in the parent
     if(bg){
-        printf("[1] %d\n",getpid());    
+        printf("[1] %d\n",pid1);
     }
 }
 char* get_time(time_t time){//converts time to a readable format
@@ -173,9 +173,10 @@ void parse_input(struct history *entry){
     int inp = getline(&command, &n, stdin);//getline dynamically allocates memory to command and changes n accordingly
 
     if(inp==-1){
-        if(feof(stdin)){//checks end of file
-            printf("No commands given");
-            return;
+        if(feof(stdin)){//end of input (Ctrl+D or end of a piped script): leave like `exit`
+            printf("\n");
+            print_history();
+            exit(0);
         }
         else{
             perror("input parsing failed");
@@ -251,17 +252,18 @@ void parse_input(struct history *entry){
     }
     else if(strcmp(args[0], "echo")==0){
         int i=1;
-        while((i<(arg_len-1)) && args[i]!="$$"){
+        while((i<arg_len) && strcmp(args[i],"$$")!=0){
             printf("%s ",args[i]) ;
             i++;
         } 
-        if(args[1]=="$$"){
+        if(args[1]!=NULL && strcmp(args[1],"$$")==0){
             printf("%d", getpid());
         }
+        printf("\n");
         entry->pid=getpid();
-        
-
-    }     
+        free(command);
+        return;//builtin: don't also run /bin/echo
+    }
     execute_command(args,bg,entry);
     free(command);
 }
@@ -282,6 +284,7 @@ void simple_shell(){
         char*cwd;
         cwd = getcwd(NULL, 0);
         printf("user@simpleShell:~%s$ ",cwd);
+        fflush(stdout);//flush before any fork, or children re-print buffered output
         free(cwd);
 
         time_t t=time(NULL);

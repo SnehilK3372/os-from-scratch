@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install 32-bit toolchain
+        run: sudo apt-get update -q && sudo apt-get install -y -q gcc-multilib
+      - name: Loader
+        run: |
+          make -C loader
+          ./loader/bin/launch loader/test/fib | tee loader.out
+          grep -q "User _start return value = 102334155" loader.out
+      - name: Shell
+        run: |
+          make -C shell
+          printf 'echo hello world\nls / | grep -c bin\nexit\n' | ./shell/shell | tee shell.out
+          grep -q "hello world" shell.out
+      - name: Multithreader
+        run: |
+          make -C multithreader
+          ./multithreader/vector 2 100000
+          ./multithreader/matrix 2 256

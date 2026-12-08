@@ -1,0 +1,8 @@
+loader/bin/
+loader/test/fib
+shell/shell
+shell/examples_fib
+shell/examples_helloworld
+multithreader/vector
+multithreader/matrix
+*.o

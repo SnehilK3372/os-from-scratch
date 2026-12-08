@@ -1,4 +1,4 @@
-#include "../loader/loader.h"
+#include "../loader.h"
 
 Elf32_Ehdr *ehdr_check;
 
